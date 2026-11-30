@@ -27,6 +27,7 @@ class Message:
     sender_postal_address: str = ""
     unsubscribe_link: str = ""
     approved_by: str = ""
+    subject: str = ""  # Review-only subjects can never be dispatched.
 
 
 @dataclass
@@ -61,10 +62,17 @@ def check(contact: Contact, msg: Message, now: datetime) -> Decision:
         reasons.append("human_approval_missing")
 
     if msg.channel == "email":
-        if not isinstance(msg.sender_postal_address, str) or not msg.sender_postal_address.strip():
+        if not isinstance(msg.subject, str) or msg.subject.lstrip().upper().startswith(("[REVIEW", "[DO NOT SEND")):
+            reasons.append("email_review_only_subject")
+        if (not isinstance(msg.sender_postal_address, str)
+                or not msg.sender_postal_address.strip()
+                or msg.sender_postal_address.lstrip().startswith("[")):
             reasons.append("email_missing_postal_address")
         if not isinstance(msg.unsubscribe_link, str) or not msg.unsubscribe_link.strip():
             reasons.append("email_missing_unsubscribe")
+        if (not isinstance(msg.body, str)
+                or "[insert valid business postal mailing address" in msg.body.lower()):
+            reasons.append("email_unresolved_placeholder")
     else:
         if not isinstance(contact.timezone, str) or not contact.timezone.strip():
             reasons.append("recipient_timezone_missing")
