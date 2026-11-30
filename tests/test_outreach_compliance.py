@@ -122,3 +122,21 @@ def test_utc_scrub_same_instant_allowed():
     c = Contact("c1", suppressed=False, timezone="America/Chicago",
                 dnc_scrubbed_at=NOON_THU.astimezone(timezone.utc))
     assert check(c, Message("call", approved_by="g"), NOON_THU).allowed
+
+
+def test_email_review_only_subject_blocks_dispatch():
+    m = ok_email()
+    m.subject = "[REVIEW — ADDRESS REQUIRED] Garland school roof bid"
+    assert "email_review_only_subject" in check(Contact("c1", suppressed=False), m, NOON_THU).reasons
+
+
+def test_email_body_postal_placeholder_blocks_dispatch():
+    m = ok_email()
+    m.body = "Hello\n[Insert valid business postal mailing address before sending]\n"
+    assert "email_unresolved_placeholder" in check(Contact("c1", suppressed=False), m, NOON_THU).reasons
+
+
+def test_postal_placeholder_field_blocks_dispatch():
+    m = ok_email()
+    m.sender_postal_address = "[Insert valid business postal mailing address before sending]"
+    assert "email_missing_postal_address" in check(Contact("c1", suppressed=False), m, NOON_THU).reasons
