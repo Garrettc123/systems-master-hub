@@ -96,15 +96,22 @@ def list_repos(owner: str, *, max_repos: int = 10000) -> list[dict[str, Any]]:
             raise RuntimeError("Duplicate repository names; no sync attempted")
         names.add(name.casefold())
         branch = r.get("default_branch")
-        if branch is not None and (not isinstance(branch, str) or not branch or branch.startswith("-")):
-            raise RuntimeError("Invalid GitHub default branch in inventory")
+        if branch is not None:
+            if not isinstance(branch, str) or not branch or branch.startswith("-"):
+                raise RuntimeError("Invalid GitHub default branch in inventory")
+            if command(["git", "check-ref-format", "--branch", branch], timeout=10).returncode:
+                raise RuntimeError("Invalid Git branch ref in inventory")
     return sorted(repos, key=lambda r: r["name"].casefold())
 
 
 def safe_root(folder: Path) -> Path:
     folder = folder.expanduser().absolute()
-    if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
-        raise RuntimeError("Repository root is a symlink or not a directory")
+    # Reject symlinks in any existing path component, not only the last one.
+    for part in (folder, *folder.parents):
+        if part.is_symlink():
+            raise RuntimeError("Repository root or ancestor is a symlink")
+    if folder.exists() and not folder.is_dir():
+        raise RuntimeError("Repository root is not a directory")
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     return folder
 
@@ -149,7 +156,9 @@ def sync_one(repo: dict[str, Any], root: Path, *, owner: str, protocol: str) -> 
         return finish("STATUS_FAILED", "Unable to determine cleanliness", head_before)
     if dirty.stdout.strip():
         return finish("DIRTY_SKIPPED", "Uncommitted or untracked work preserved", head_before)
-    fetch = command(["git", "fetch", "--prune", "origin"], cwd=target, timeout=300)
+    # Do not prune or update unrelated refs: fetch only the default branch.
+    refspec = f"refs/heads/{branch}:refs/remotes/origin/{branch}"
+    fetch = command(["git", "fetch", "--no-tags", "origin", refspec], cwd=target, timeout=300)
     if fetch.returncode:
         return finish("FETCH_FAILED", f"git fetch exited {fetch.returncode}; stderr withheld", head_before)
     remote_ref = f"refs/remotes/origin/{branch}"
@@ -202,8 +211,9 @@ def main() -> int:
     workers = int(os.getenv("GARCAR_SYNC_WORKERS", "6"))
     if not 1 <= workers <= 12:
         raise ValueError("GARCAR_SYNC_WORKERS must be 1..12")
-    root = safe_root(Path(os.getenv("GARCAR_REPOS_DIR", str(Path.home() / "garcar-repos"))))
+    # Authenticate and finish inventory before creating any local directories.
     repos = list_repos(owner)
+    root = safe_root(Path(os.getenv("GARCAR_REPOS_DIR", str(Path.home() / "garcar-repos"))))
     print(f"Authenticated owner inventory: {len(repos)} repositories. Sync destination: {root}")
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(lambda r: sync_one(r, root, owner=owner, protocol=proto), repos))
