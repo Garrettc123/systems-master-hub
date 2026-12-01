@@ -112,9 +112,13 @@ class MirrorTests(unittest.TestCase):
                 (seed/'README.md').write_text('advanced\n')
                 git('commit','--all','--quiet','-m','update',cwd=seed)
                 git('push','origin','main',cwd=seed)
+                git('checkout','-b','unrelated-branch',cwd=seed)
+                git('push','origin','unrelated-branch',cwd=seed)
+                git('checkout','main',cwd=seed)
                 advanced=fs.sync_one(repo,mirror,owner='Garrettc123',protocol='https')
                 self.assertEqual(advanced['status'],'UPDATED')
                 self.assertEqual((mirror/'app'/'README.md').read_text(),'advanced\n')
+                self.assertNotEqual(subprocess.run(['git', 'show-ref', '--verify', '--quiet', 'refs/remotes/origin/unrelated-branch'], cwd=mirror/'app').returncode, 0)
                 (mirror/'app'/'draft.txt').write_text('do not overwrite')
                 ignored=fs.sync_one(repo,mirror,owner='Garrettc123',protocol='https')
                 self.assertEqual(ignored['status'],'DIRTY_SKIPPED')
@@ -135,5 +139,19 @@ class MirrorTests(unittest.TestCase):
             p=Path(d)/'link';p.symlink_to(Path(d))
             with self.assertRaisesRegex(RuntimeError,'symlink'):
                 fs.safe_root(p)
+
+    def test_symlinked_parent_blocked(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / 'actual').mkdir()
+            (root / 'alias').symlink_to(root / 'actual', target_is_directory=True)
+            with self.assertRaisesRegex(RuntimeError, 'symlink'):
+                fs.safe_root(root / 'alias' / 'repos')
+            self.assertFalse((root / 'actual' / 'repos').exists())
+
+    def test_git_branch_ref_validation(self):
+        import subprocess
+        for name in ['main:other', 'main..bad', 'invalid name']:
+            self.assertNotEqual(subprocess.run(['git', 'check-ref-format', '--branch', name], capture_output=True).returncode, 0)
 
 if __name__ == '__main__': unittest.main()
