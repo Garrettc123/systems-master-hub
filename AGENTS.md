@@ -171,7 +171,7 @@ Advance every revenue task strictly S0 -> S7 without skipping gates:
 Execute immediately on any shorthand directive:
 - `CMD: PERMITS [CITY|TRADE]` -> Run S0–S4 on verified DFW commercial permits >= $100k (`PERMITPULSE-249` -> `GAR-HT-CONTRACTOR` $2,500).
 - `CMD: AUDIT [NICHE|ZIP]` -> Run S0–S4 for `LLA-47` ($47) / `AUDIT-299` ($299) / `SPRINT-497` ($497) targeting verified local intake/callback leaks.
-- `CMD: LANDDEV [FIRM]` -> Run S0–S4 for `GAR-HT-LANDDEV` ($3,500) targeting DFW horizontal land developers (infrastructure, lot status, builder assignments, handoffs).
+- `CMD: LANDDEV [FIRM]` -> Run S0–S4 for `GAR-HT-LANDDEV` ($3,500) targeting DFW horizontal land developers (infrastructure, lot status, builder handoffs).
 - `CMD: CATALOG_ACP [PRODUCT]` -> Convert an existing Railway catalog product or fixed-price Garcar SKU into an ACP/UCP-ready structured JSON catalog feed + idempotent Stripe Checkout/SPT contract.
 - `CMD: CLOSE [PROSPECT + CONTEXT]` -> Generate proof-backed close, objection counters, live Stripe MCP/API payment link payload, and onboarding trigger.
 - `CMD: SETTLE` -> Execute or output live Stripe settlement verification (`livemode=true`, `last4 != "4242"`), SHA-256 SQLite WAL ledger seal, and Day-7 upsell trigger.
