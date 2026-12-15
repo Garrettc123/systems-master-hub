@@ -181,3 +181,11 @@ def test_ordinary_brackets_still_allowed():
     m.subject = "Roof inspection [Cleburne]"
     m.body = "Pricing [see attached] and a review of your roof next week."
     assert check(Contact("c1", suppressed=False), m, NOON_THU).allowed
+
+
+def test_unclosed_legacy_markers_still_blocked():
+    for subject in ("[REVIEW", "[DO NOT SEND"):
+        m = ok_email(); m.subject = subject
+        assert "email_review_only_subject" in check(Contact("c1", suppressed=False), m, NOON_THU).reasons, subject
+    m = ok_email(); m.body = "[Insert valid business postal mailing address"
+    assert "email_unresolved_placeholder" in check(Contact("c1", suppressed=False), m, NOON_THU).reasons

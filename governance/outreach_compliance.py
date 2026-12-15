@@ -77,7 +77,9 @@ def check(contact: Contact, msg: Message, now: datetime) -> Decision:
         reasons.append("human_approval_missing")
 
     if msg.channel == "email":
-        if not isinstance(msg.subject, str) or _REVIEW_TAG.search(msg.subject):
+        if (not isinstance(msg.subject, str)
+                or _REVIEW_TAG.search(msg.subject)
+                or msg.subject.lstrip().upper().startswith(("[REVIEW", "[DO NOT SEND"))):
             reasons.append("email_review_only_subject")
         if (not isinstance(msg.sender_postal_address, str)
                 or not msg.sender_postal_address.strip()
@@ -86,7 +88,8 @@ def check(contact: Contact, msg: Message, now: datetime) -> Decision:
         if not isinstance(msg.unsubscribe_link, str) or not msg.unsubscribe_link.strip():
             reasons.append("email_missing_unsubscribe")
         fields = (msg.subject, msg.body, msg.sender_postal_address, msg.unsubscribe_link)
-        if any(not isinstance(f, str) or _has_placeholder(f) for f in fields):
+        if (any(not isinstance(f, str) or _has_placeholder(f) for f in fields)
+                or "[insert valid business postal mailing address" in msg.body.lower()):
             reasons.append("email_unresolved_placeholder")
     else:
         if not isinstance(contact.timezone, str) or not contact.timezone.strip():
