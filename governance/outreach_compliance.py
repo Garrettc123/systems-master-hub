@@ -2,11 +2,26 @@
 
 Conservative defaults; have counsel confirm before enabling any live channel.
 """
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 DNC_MAX_AGE = timedelta(days=31)
+
+# Drafting tools mark unfinished copy with bracketed notes or template tags.
+# Any of these anywhere in an email means it is not ready to send (GAR-582).
+_PLACEHOLDER_TAG = re.compile(
+    r"\[\s*(?:review|do\s+not\s+send|(?:insert|todo|tbd|tbc|placeholder|fill\s*in)\b)[^\]]*\]",
+    re.IGNORECASE,
+)
+# No word boundary after "review", so "[REVIEWED ...]" stays blocked as before.
+_REVIEW_TAG = re.compile(r"\[\s*(?:review|do\s+not\s+send)[^\]]*\]", re.IGNORECASE)
+
+
+def _has_placeholder(text: str) -> bool:
+    """Return whether text still holds a bracketed placeholder or template tag."""
+    return bool(_PLACEHOLDER_TAG.search(text)) or "{{" in text or "}}" in text
 
 
 @dataclass
@@ -62,7 +77,9 @@ def check(contact: Contact, msg: Message, now: datetime) -> Decision:
         reasons.append("human_approval_missing")
 
     if msg.channel == "email":
-        if not isinstance(msg.subject, str) or msg.subject.lstrip().upper().startswith(("[REVIEW", "[DO NOT SEND")):
+        if (not isinstance(msg.subject, str)
+                or _REVIEW_TAG.search(msg.subject)
+                or msg.subject.lstrip().upper().startswith(("[REVIEW", "[DO NOT SEND"))):
             reasons.append("email_review_only_subject")
         if (not isinstance(msg.sender_postal_address, str)
                 or not msg.sender_postal_address.strip()
@@ -70,7 +87,8 @@ def check(contact: Contact, msg: Message, now: datetime) -> Decision:
             reasons.append("email_missing_postal_address")
         if not isinstance(msg.unsubscribe_link, str) or not msg.unsubscribe_link.strip():
             reasons.append("email_missing_unsubscribe")
-        if (not isinstance(msg.body, str)
+        fields = (msg.subject, msg.body, msg.sender_postal_address, msg.unsubscribe_link)
+        if (any(not isinstance(f, str) or _has_placeholder(f) for f in fields)
                 or "[insert valid business postal mailing address" in msg.body.lower()):
             reasons.append("email_unresolved_placeholder")
     else:
