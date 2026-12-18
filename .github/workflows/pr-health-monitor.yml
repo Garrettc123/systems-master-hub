@@ -1,0 +1,49 @@
+name: PR Health Monitor
+
+on:
+  schedule:
+    - cron: '0 12 * * *'  # Daily 12:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check key non-draft PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "## PR Health Check" > health.md
+          echo "Generated: $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> health.md
+          echo "" >> health.md
+
+          # Key revenue / architecture PRs (extend as needed)
+          for pair in "garcar-payments:29" "RHNS-Architecture:16" "garcar-enterprise-suite:5" "ai-swarm-crypto-bounty-system:23"; do
+            repo=${pair%%:*}
+            num=${pair##*:}
+            echo "### $repo #$num" >> health.md
+            gh pr view "$num" --repo "Garrettc123/$repo" --json title,state,mergeable,statusCheckRollup,url \
+              | jq -r '"- Title: \(.title)\n- State: \(.state)\n- Mergeable: \(.mergeable)\n- URL: \(.url)"' >> health.md || echo "- Could not fetch" >> health.md
+            echo "" >> health.md
+          done
+
+          echo "### Notes" >> health.md
+          echo "- Check Vercel statuses separately (account block observed)." >> health.md
+          echo "- Dirty mergeable_state requires conflict resolution." >> health.md
+
+          cat health.md
+
+      - name: Upload health artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-health-${{ github.run_id }}
+          path: health.md
+          retention-days: 14

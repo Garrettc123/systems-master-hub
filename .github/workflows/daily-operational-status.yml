@@ -1,0 +1,60 @@
+name: Daily Garcar Operational Status
+
+on:
+  schedule:
+    - cron: '0 13 * * *'  # Daily 13:00 UTC (~08:00 CT)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y jq
+
+      - name: Collect status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "## Garcar Daily Operational Status" > status.md
+          echo "Generated: $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> status.md
+          echo "" >> status.md
+
+          echo "### Open PRs by author" >> status.md
+          gh search prs --author Garrettc123 --state open --limit 5 --json number,title,repository,isDraft,updatedAt \
+            | jq -r '.[] | "- \(.repository.nameWithOwner)#\(.number) \(.title) (draft=\(.isDraft))"' >> status.md || true
+
+          echo "" >> status.md
+          echo "### Open drafts count (sample)" >> status.md
+          DRAFT_COUNT=$(gh search prs --author Garrettc123 --state open --draft --limit 100 --json number | jq length)
+          echo "- Sampled open drafts: $DRAFT_COUNT" >> status.md
+
+          echo "" >> status.md
+          echo "### Recent closed PRs" >> status.md
+          gh search prs --author Garrettc123 --state closed --limit 3 --json number,title,repository,closedAt \
+            | jq -r '.[] | "- \(.repository.nameWithOwner)#\(.number) \(.title) (closed \(.closedAt))"' >> status.md || true
+
+          echo "" >> status.md
+          echo "### Notes" >> status.md
+          echo "- Zero spend. No deployments. Evidence-only collection." >> status.md
+          echo "- Vercel account remains blocked on multiple statuses (manual unblock required)." >> status.md
+          echo "- Full inventory available via gh search." >> status.md
+
+          cat status.md
+
+      - name: Upload status artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-status-${{ github.run_id }}
+          path: status.md
+          retention-days: 30
