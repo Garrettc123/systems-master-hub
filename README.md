@@ -1,8 +1,14 @@
-# Garcar Enterprise — Autonomous AI Business Infrastructure
+# Garcar Enterprise — Approval-Gated AI Business Infrastructure
 
-> Revenue automation, agent orchestration, and cloud deployment — all running without human intervention.
+> Revenue automation, agent orchestration, and cloud deployment tooling. Consequential actions require human approval.
 
-🌐 **[Live Site](https://garrettc123.github.io/systems-master-hub)** &nbsp;|&nbsp; 📊 **[Investor Data Room](https://app.notion.com/p/338024e8799b811cbd26d2019831ccab)** &nbsp;|&nbsp; 🐙 **[GitHub](https://github.com/Garrettc123)**
+🌐 **[Live Site](https://garrettc123.github.io/systems-master-hub)** &nbsp;|&nbsp; 🐙 **[GitHub](https://github.com/Garrettc123)**
+
+---
+
+## Claims Policy
+
+This README states only what can be verified. Revenue, uptime, customer, and valuation claims are not made here unless backed by evidence recorded in [proofledger](https://github.com/Garrettc123/proofledger). Prices below are target pricing, not confirmed revenue. Status is "Unverified" until a health check passes.
 
 ---
 
@@ -10,26 +16,26 @@
 
 | Repository | Purpose | Tech | Status |
 |---|---|---|---|
-| [autonomous-butler-core](https://github.com/Garrettc123/autonomous-butler-core) | Managed AI Ops — $2,500/mo | Python, LLM agents | 🟢 Active |
-| [NEXUS-AI-CORE](https://github.com/Garrettc123/NEXUS-AI-CORE) | Real Estate Intelligence Engine — $1,000/report | Python, ML, APIs | 🟢 Active |
-| [garcar-product-factory](https://github.com/Garrettc123/garcar-product-factory) | Digital Product Catalog — from $49 | Node.js, Stripe | 🟢 Active |
-| [systems-master-hub](https://github.com/Garrettc123/systems-master-hub) | Architecture & cross-repo orchestration | Shell, Python | 🟢 Active |
-| [control-plane](https://github.com/Garrettc123/control-plane) | Infrastructure control plane | Terraform, Docker | 🟢 Active |
-| [zero-human](https://github.com/Garrettc123/zero-human) | Zero-human-intervention automation | Python, GitHub Actions | 🟢 Active |
+| [autonomous-butler-core](https://github.com/Garrettc123/autonomous-butler-core) | Managed AI Ops (target price $2,500/mo) | Python, LLM agents | Unverified |
+| [NEXUS-AI-CORE](https://github.com/Garrettc123/NEXUS-AI-CORE) | Real Estate Intelligence Engine (target price $1,000/report) | Python, ML, APIs | Unverified |
+| [garcar-product-factory](https://github.com/Garrettc123/garcar-product-factory) | Digital Product Catalog (target price from $49) | Node.js, Stripe | Unverified |
+| [systems-master-hub](https://github.com/Garrettc123/systems-master-hub) | Architecture & cross-repo orchestration | Shell, Python | Unverified |
+| [control-plane](https://github.com/Garrettc123/control-plane) | Infrastructure control plane | Terraform, Docker | Unverified |
+| [zero-human](https://github.com/Garrettc123/zero-human) | Automation experiments (approval gates required for external actions) | Python, GitHub Actions | Unverified |
 
 ---
 
 ## Key Metrics
 
-- **263** repositories across the Garcar Enterprise ecosystem
-- **172** public systems live and operational
-- **Active since 2020**
+- **333** repositories under the Garrettc123 account (GitHub search count, Dec 6, 2026). Many are prototypes or starters.
+- Operational status of individual systems is not independently verified.
+- Active on GitHub since 2020.
 
 ---
 
 ## 🧠 Adaptive ICP Swarm
 
-The master hub now includes an outcome-driven ICP learning component at `swarm/adaptive_icp_engine.py`. It converts prospect, sales, retention, revenue, and acquisition-cost observations into continuously ranked market segments.
+The master hub includes an outcome-driven ICP learning component at `swarm/adaptive_icp_engine.py`. It converts prospect, sales, retention, revenue, and acquisition-cost observations into ranked market segments.
 
 **Documentation:** `swarm/ADAPTIVE_ICP_SWARM.md`
 
@@ -41,7 +47,7 @@ Discovery → Enrichment → Qualification → Offer → Outreach → Deal
     └──────────── ICP learning ← Outcomes ← Retention ────┘
 ```
 
-The engine is framework-independent and designed to plug into the existing orchestration layer. It does not independently authorize consequential external actions; host-level permissions, compliance controls, rate limits, and approval gates remain authoritative.
+The engine is framework-independent and designed to plug into the existing orchestration layer. It does not independently authorize consequential external actions; host-level permissions, compliance controls, rate limits, and approval gates remain authoritative. Outreach must follow applicable law (CAN-SPAM, TCPA, Texas SB 140) and have legal review before use.
 
 ---
 
@@ -64,7 +70,7 @@ See **[SYSTEMS_STATUS.md](./SYSTEMS_STATUS.md)** for a full inventory of every r
 
 ## 🚀 Quick Start — Run Everything (Omnibus)
 
-Run the entire enterprise ecosystem with one command:
+Run the ecosystem locally with one command:
 
 ```bash
 make omni
@@ -187,7 +193,7 @@ These secrets are only needed for deployment workflows. CI and validation workfl
 
 ## 🤖 Automation
 
-- **Daily status refresh**: [`.github/workflows/update-status-dashboard.yml`](.github/workflows/update-status-dashboard.yml) — automatically updates `SYSTEMS_STATUS.md` and `BUILD-STATUS.md` every day at 07:00 UTC.
+- **Daily status refresh**: [`.github/workflows/update-status-dashboard.yml`](.github/workflows/update-status-dashboard.yml) — updates `SYSTEMS_STATUS.md` and `BUILD-STATUS.md` every day at 07:00 UTC.
 - **Cross-repo deployments**: [`master-deploy.sh`](./master-deploy.sh) — triggers `workflow_dispatch` on all major repos.
 - **Doc sync**: [`scripts/sync-docs.sh`](./scripts/sync-docs.sh) — pushes shared `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, and `SECURITY.md` to all repos.
 
