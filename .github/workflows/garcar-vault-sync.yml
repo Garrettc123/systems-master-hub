@@ -108,6 +108,13 @@ jobs:
             echo "::warning::Mode '$MODE' can rotate internal credentials. Downstream services may need coordinated updates. Prefer sync unless rotation is intentional."
           fi
 
+      - name: Reject missing Vault credentials (fail closed)
+        if: steps.config.outputs.vault_ready != 'true' && steps.config.outputs.mode != 'github_only'
+        shell: bash
+        run: |
+          echo "::error::Requested mode requires a configured Vault. GitHub-only secret generation must be selected explicitly with mode=github_only."
+          exit 1
+
       - name: Vault orchestrator
         if: steps.config.outputs.vault_ready == 'true' && steps.config.outputs.mode != 'github_only'
         env:
@@ -172,7 +179,7 @@ jobs:
           esac
 
       - name: GitHub-only fallback
-        if: steps.config.outputs.vault_ready != 'true' || steps.config.outputs.mode == 'github_only'
+        if: steps.config.outputs.mode == 'github_only'
         env:
           GHPAT: ${{ secrets.GHPAT }}
           PAT_TOKEN: ${{ secrets.PAT_TOKEN }}
