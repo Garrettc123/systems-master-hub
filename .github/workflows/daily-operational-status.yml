@@ -2,7 +2,7 @@ name: Daily Garcar Operational Status
 
 on:
   schedule:
-    - cron: '0 13 * * *'  # Daily 13:00 UTC (~08:00 CT)
+    - cron: '0 14 * * *'  # Daily 14:00 UTC = 8:00 AM CST
   workflow_dispatch:
 
 permissions:

@@ -2,7 +2,7 @@ name: PR Health Monitor
 
 on:
   schedule:
-    - cron: '0 12 * * *'  # Daily 12:00 UTC
+    - cron: '0 14 * * *'  # Daily 14:00 UTC = 8:00 AM CST
   workflow_dispatch:
 
 permissions:
