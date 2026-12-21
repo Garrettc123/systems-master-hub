@@ -1,13 +1,18 @@
 name: ZEUS operator validation
 on:
   workflow_dispatch:
+  schedule:
+    # Read-only daily regression on the default branch after review and merge.
+    - cron: '37 11 * * *'
   push:
     paths:
       - 'scripts/zeus-*.sh'
+      - 'tests/test_zeus_operator_guards.py'
       - '.github/workflows/zeus-operator-validation.yml'
   pull_request:
     paths:
       - 'scripts/zeus-*.sh'
+      - 'tests/test_zeus_operator_guards.py'
       - '.github/workflows/zeus-operator-validation.yml'
 permissions:
   contents: read
@@ -43,3 +48,7 @@ jobs:
             exit 1
           fi
           echo "Isolated operator smoke tests passed"
+      - name: Governed negative-path regression suite
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_zeus_operator_guards.py' -v
