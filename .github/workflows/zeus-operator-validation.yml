@@ -1,6 +1,9 @@
 name: ZEUS operator validation
 on:
   workflow_dispatch:
+  schedule:
+    # Read-only daily regression on the default branch after review and merge.
+    - cron: '37 11 * * *'
   push:
     paths:
       - 'scripts/zeus-*.sh'
