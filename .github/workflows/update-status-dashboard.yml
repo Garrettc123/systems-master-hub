@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   update-dashboard:
@@ -52,14 +53,18 @@ jobs:
             sed -i "s|Last Updated:.*|Last Updated: ${TIMESTAMP}|" BUILD-STATUS.md
           fi
 
-      - name: Commit updated status files
-        run: |
-          git config user.name  "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add SYSTEMS_STATUS.md BUILD-STATUS.md || true
-          if git diff --staged --quiet; then
-            echo "No changes to commit."
-          else
-            git commit -m "chore: auto-update status dashboard [skip ci]"
-            git push
-          fi
+      # main is protected: propose a reviewable change instead of force-pushing.
+      - name: Open or update status dashboard pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          add-paths: |
+            SYSTEMS_STATUS.md
+            BUILD-STATUS.md
+          commit-message: "chore: update status dashboard"
+          branch: automation/status-dashboard
+          delete-branch: true
+          title: "chore(status): refresh system status dashboard"
+          body: |
+            Automated snapshot refresh. Review checks and merge through the
+            protected main branch; this workflow never bypasses branch rules.

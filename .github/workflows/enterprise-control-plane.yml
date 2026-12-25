@@ -1,6 +1,18 @@
 name: Enterprise Control Plane
 
 on:
+  workflow_call:
+    inputs:
+      deploy_target:
+        description: 'Deployment target (none by default)'
+        required: false
+        default: 'none'
+        type: string
+      apply_remediation:
+        description: 'Reserved for approved remediation; never implicit deploy approval'
+        required: false
+        default: 'false'
+        type: string
   workflow_dispatch:
     inputs:
       deploy_target:
@@ -52,7 +64,7 @@ jobs:
             vault_ready=true
           fi
           deploy_requested=false
-          target="${{ github.event.inputs.deploy_target || 'none' }}"
+          target="${{ inputs.deploy_target || 'none' }}"
           if [ "$target" != "none" ]; then
             deploy_requested=true
           fi
@@ -80,7 +92,7 @@ jobs:
             tofu validate
             echo "IaC validation: PASS"
           else
-            echo "No root Terraform/OpenTofu configuration; drift check deferred."
+            echo "::warning::No root Terraform/OpenTofu configuration; syntax validation and drift detection deferred."
           fi
 
   external-deploy:

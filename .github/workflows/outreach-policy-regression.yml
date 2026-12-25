@@ -1,0 +1,63 @@
+name: Outreach Policy Regression
+
+on:
+  pull_request:
+    paths:
+      - governance/outreach_compliance.py
+      - tests/test_outreach_compliance.py
+      - .github/workflows/outreach-policy-regression.yml
+
+permissions:
+  contents: read
+
+jobs:
+  policy-tests:
+    name: Outreach policy Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.14"]
+    steps:
+      - name: Checkout reviewed pull request
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Configure Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Run fail-closed outreach policy regression tests (no external sends)
+        shell: bash
+        run: |
+          python - <<'PY'
+          import inspect
+          import runpy
+          import sys
+          import traceback
+
+          namespace = runpy.run_path("tests/test_outreach_compliance.py")
+          tests = [(name, fn) for name, fn in sorted(namespace.items())
+                   if name.startswith("test_") and inspect.isfunction(fn)]
+          if not tests:
+              print("FAIL: no outreach policy test functions found")
+              sys.exit(1)
+
+          passed = 0
+          for name, fn in tests:
+              try:
+                  fn()
+              except Exception:
+                  print(f"FAIL: {name}")
+                  traceback.print_exc()
+              else:
+                  print(f"PASS: {name}")
+                  passed += 1
+
+          print(f"Outreach policy regression: {passed}/{len(tests)} passed")
+          if passed != len(tests):
+              sys.exit(1)
+          PY

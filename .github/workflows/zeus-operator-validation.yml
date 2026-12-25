@@ -1,0 +1,54 @@
+name: ZEUS operator validation
+on:
+  workflow_dispatch:
+  schedule:
+    # Read-only daily regression on the default branch after review and merge.
+    - cron: '37 11 * * *'
+  push:
+    paths:
+      - 'scripts/zeus-*.sh'
+      - 'tests/test_zeus_operator_guards.py'
+      - '.github/workflows/zeus-operator-validation.yml'
+  pull_request:
+    paths:
+      - 'scripts/zeus-*.sh'
+      - 'tests/test_zeus_operator_guards.py'
+      - '.github/workflows/zeus-operator-validation.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Shell syntax validation
+        run: |
+          set -euo pipefail
+          for script in scripts/zeus-*.sh; do
+            bash -n "$script"
+          done
+      - name: Isolated operator smoke test
+        run: |
+          set -euo pipefail
+          export ZEUS_HOME="$(mktemp -d)"
+          export ZEUS_REPOS_DIR="$ZEUS_HOME/repos"
+          unset GH_PAT GITHUB_TOKEN
+          bash scripts/zeus-full-termux.sh help
+          bash scripts/zeus-full-termux.sh doctor
+          bash scripts/zeus-full-termux.sh status
+          if bash scripts/zeus-full-termux.sh start nonexistent </dev/null; then
+            echo "Unexpected success for unregistered service"
+            exit 1
+          fi
+          if bash scripts/zeus-full-termux.sh start ../invalid </dev/null; then
+            echo "Unexpected success for invalid service name"
+            exit 1
+          fi
+          echo "Isolated operator smoke tests passed"
+      - name: Governed negative-path regression suite
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_zeus_operator_guards.py' -v

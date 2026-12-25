@@ -126,7 +126,7 @@ jobs:
               title = f"[AUTO-UPGRADE] Health={t['health']} — advance capability tier"
               body = (
                   f"Autonomous upgrade cycle.\n\nHealth score: **{t['health']}**\n"
-                  "Source: systems-master-hub upgrade-all\n\n"
+                  "Source: systems-master-hub nightly upgrade-all\n\n"
                   "Directive: NEVER_REPEAT_ONLY_UPGRADE\n"
                   "- Wire Event Mesh (`garcar_bus`) if missing\n"
                   "- Post any money events to `gc_ledger` within 24h\n"

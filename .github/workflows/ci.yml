@@ -42,6 +42,31 @@ jobs:
               raise SystemExit(1)
           PY
 
+  readiness-audit-syntax:
+    name: Compile repository readiness audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m py_compile scripts/daily_repository_readiness.py
+
+
+  all-in-one-workflow-schema:
+    name: Validate all-in-one sweep workflow
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Actionlint GitHub Actions syntax
+        run: |
+          docker run --rm --volume "$PWD:/repo:ro" --workdir /repo \
+            rhysd/actionlint:1.7.12 -color .github/workflows/garcar-all-in-one-sweep.yml
+
   shell-check:
     name: Lint shell scripts
     runs-on: ubuntu-latest
