@@ -33,11 +33,31 @@ def check(label, condition):
     print(f"PASS {label}")
 
 
+def exclusions(push):
+    # Accept only the precise, reviewed push mapping. An inclusion filter
+    # would reverse the policy and must never satisfy this test.
+    lines = [line for line in push.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    if lines[:2] != ["    branches: [main]", "    paths-ignore:"]:
+        raise ValueError("expected main push with paths-ignore")
+    if lines[2:] != [f"      - '{pattern}'" for pattern in EXPECTED]:
+        raise ValueError("unexpected push filters")
+    return tuple(line.strip()[3:-3] for line in lines[2:])
+
+
+filters = []
 for file in OPERATIONS:
     source = (WORKFLOWS / file).read_text(encoding="utf-8")
     push = push_block(source)
-    patterns = re.findall(r"(?m)^      - '([^']+)'$", push)
-    check(f"{file}: exact CI-only exclusions", patterns == EXPECTED)
+    prefixes = exclusions(push)
+    filters.append(prefixes)
+    check(f"{file}: exact CI-only exclusions", prefixes == (".github/workflows/", "tests/"))
+    try:
+        exclusions(push.replace("paths-ignore:", "paths:"))
+    except ValueError:
+        passed += 1
+        print(f"PASS {file}: rejects reversed filter")
+    else:
+        raise AssertionError(file)
     check(f"{file}: main branch remains enabled", "    branches: [main]" in push)
     body = trigger(source)
     check(f"{file}: schedule and manual dispatch retained",
@@ -48,7 +68,9 @@ for file in OPERATIONS:
 def would_trigger(paths):
     # The only patterns supported here are the two explicit directory subtrees.
     # GitHub's behavior: a main push is eligible if any changed path is not ignored.
-    return any(not path.startswith((".github/workflows/", "tests/")) for path in paths)
+    decisions = {any(not path.startswith(prefixes) for path in paths) for prefixes in filters}
+    assert len(decisions) == 1
+    return decisions.pop()
 
 
 check("workflow-only edits excluded", not would_trigger([".github/workflows/full-sweep.yml"]))
