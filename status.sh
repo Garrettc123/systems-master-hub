@@ -146,28 +146,43 @@ for REPO in "${REPOS[@]}"; do
 
     # Fetch CI status (combined commit status on default branch HEAD)
     CI_STATUS_DATA=$(gh_api "${API_BASE}/repos/${OWNER}/${REPO}/commits/${DEFAULT_BRANCH}/status")
-    CI_STATE=$(echo "$CI_STATUS_DATA" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('state','no_status'))" 2>/dev/null || echo "no_status")
+    # Pin checks to the same revision as the combined commit status.
+    REVISION=$(printf '%s' "$CI_STATUS_DATA" | python3 -c '
+import json, re, sys
+sha = (json.load(sys.stdin) or {}).get("sha")
+if isinstance(sha, str) and re.fullmatch("[0-9a-f]{40}", sha):
+    print(sha)
+' 2>/dev/null || true)
+    CHECK_RUNS_DATA=$(gh_api "${API_BASE}/repos/${OWNER}/${REPO}/commits/${REVISION:-$DEFAULT_BRANCH}/check-runs?per_page=100")
+    CI_STATE=$(printf '%s\0%s' "$CI_STATUS_DATA" "$CHECK_RUNS_DATA" | python3 -c '
+import json, sys
+def parse(raw):
+    try:
+        value = json.loads(raw)
+        return value if isinstance(value, dict) else {}
+    except ValueError:
+        return {}
 
-    # Also check check-runs (GitHub Actions)
-    CHECK_RUNS_DATA=$(gh_api "${API_BASE}/repos/${OWNER}/${REPO}/commits/${DEFAULT_BRANCH}/check-runs")
-    CHECK_TOTAL=$(echo "$CHECK_RUNS_DATA" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('total_count',0))" 2>/dev/null || echo "0")
-
-    if [[ "$CI_STATE" == "no_status" ]] && [[ "$CHECK_TOTAL" -gt 0 ]]; then
-        # Derive from check-runs
-        FAILED=$(echo "$CHECK_RUNS_DATA" | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
-runs = d.get('check_runs', [])
-statuses = [r.get('conclusion','') for r in runs if r.get('status') == 'completed']
-if any(s in ('failure','action_required','timed_out','cancelled') for s in statuses):
-    print('failure')
-elif all(s == 'success' for s in statuses) and statuses:
-    print('success')
+status, checks = map(parse, sys.stdin.buffer.read().split(b"\0"))
+state = status.get("state")
+runs = checks.get("check_runs")
+valid = isinstance(runs, list) and all(isinstance(r, dict) for r in runs)
+outcomes = [r.get("conclusion") if r.get("status") == "completed" else None
+            for r in (runs or []) if isinstance(r, dict)] if isinstance(runs, list) else []
+failed = ("failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale")
+if state in ("failure", "error") or any(c in failed for c in outcomes):
+    print("failure")
+elif not valid or checks.get("total_count") != len(runs) or not sys.argv[1]:
+    print("unknown")
+elif any(c not in ("success", "skipped", "neutral") for c in outcomes):
+    print("pending")
+elif state == "success" and status.get("total_count", 0) > 0:
+    print("success")
+elif state == "pending" and status.get("total_count") == 0:
+    print("success" if "success" in outcomes else "no_status")
 else:
-    print('pending')
-" 2>/dev/null || echo "pending")
-        CI_STATE="$FAILED"
-    fi
+    print("pending" if state == "pending" else "unknown")
+' "$REVISION" 2>/dev/null || echo "unknown")
 
     case "$CI_STATE" in
         success) PASS_COUNT=$((PASS_COUNT + 1)) ;;
