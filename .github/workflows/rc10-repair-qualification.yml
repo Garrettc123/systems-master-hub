@@ -2,7 +2,17 @@ name: RC10 Repair Qualification
 
 on:
   push:
-    branches: [rc10-ci-qualification]
+    branches: [main, rc10-ci-qualification]
+    paths:
+      - '.github/workflows/**'
+      - 'tests/test_rc10_repair_qualification.py'
+      - 'tests/test_rc12_trigger_isolation.py'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - 'tests/test_rc10_repair_qualification.py'
+      - 'tests/test_rc12_trigger_isolation.py'
 
 permissions:
   contents: read
@@ -21,3 +31,4 @@ jobs:
         run: |
           set -euo pipefail
           python3 tests/test_rc10_repair_qualification.py
+          python3 tests/test_rc12_trigger_isolation.py

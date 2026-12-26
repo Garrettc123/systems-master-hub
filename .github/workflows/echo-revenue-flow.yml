@@ -3,6 +3,10 @@ name: 🔥 ECHO REVENUE FLOW — GARCAR ENTERPRISE FULL SWEEP
 on:
   push:
     branches: [main]
+    # Workflow/test maintenance belongs to CI, not operational execution.
+    paths-ignore:
+      - '.github/workflows/**'
+      - 'tests/**'
   schedule:
     - cron: '*/15 * * * *'  # Fire every 15 minutes
   workflow_dispatch:

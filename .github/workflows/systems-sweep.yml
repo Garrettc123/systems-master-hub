@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # Workflow/test maintenance belongs to CI, not operational execution.
+    paths-ignore:
+      - '.github/workflows/**'
+      - 'tests/**'
   schedule:
     - cron: '17 */6 * * *'
 

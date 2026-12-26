@@ -3,6 +3,10 @@ name: Master Empire Orchestrator (Zero-Human)
 on:
   push:
     branches: [main]
+    # Workflow/test maintenance belongs to CI, not operational execution.
+    paths-ignore:
+      - '.github/workflows/**'
+      - 'tests/**'
   schedule:
     - cron: '0 13,17,21 * * *'
   workflow_dispatch:
