@@ -9,7 +9,7 @@ OPERATIONS = (
     "platform-sweep.yml", "systems-sweep.yml",
     "empire-orchestrator.yml", "enterprise-control-plane.yml",
 )
-EXPECTED = [".github/workflows/**", "tests/**"]
+EXPECTED = [".github/workflows/**", "tests/**", "status.sh", "vercel.json"]
 passed = 0
 
 
@@ -41,7 +41,7 @@ def exclusions(push):
         raise ValueError("expected main push with paths-ignore")
     if lines[2:] != [f"      - '{pattern}'" for pattern in EXPECTED]:
         raise ValueError("unexpected push filters")
-    return tuple(line.strip()[3:-3] for line in lines[2:])
+    return tuple(line.strip()[3:-1] for line in lines[2:])
 
 
 filters = []
@@ -50,7 +50,7 @@ for file in OPERATIONS:
     push = push_block(source)
     prefixes = exclusions(push)
     filters.append(prefixes)
-    check(f"{file}: exact CI-only exclusions", prefixes == (".github/workflows/", "tests/"))
+    check(f"{file}: exact CI-only exclusions", prefixes == tuple(EXPECTED))
     try:
         exclusions(push.replace("paths-ignore:", "paths:"))
     except ValueError:
@@ -66,9 +66,10 @@ for file in OPERATIONS:
 
 
 def would_trigger(paths):
-    # The only patterns supported here are the two explicit directory subtrees.
+    def matches(path, pattern):
+        return path.startswith(pattern[:-2]) if pattern.endswith("/**") else path == pattern
     # GitHub's behavior: a main push is eligible if any changed path is not ignored.
-    decisions = {any(not path.startswith(prefixes) for path in paths) for prefixes in filters}
+    decisions = {any(not any(matches(path, rule) for rule in prefixes) for path in paths) for prefixes in filters}
     assert len(decisions) == 1
     return decisions.pop()
 
@@ -82,4 +83,9 @@ check("mixed application and maintenance edits remain eligible",
       would_trigger(["scripts/service.py", "tests/test_service.py"]))
 check("docs edits still eligible", would_trigger(["README.md"]))
 check("registry data edits still eligible", would_trigger(["SYSTEM_REGISTRY.json"]))
+
+check("dashboard and deployment config isolated", not would_trigger(["status.sh", "vercel.json"]))
+check("similar names still eligible", would_trigger(["status.sh.bak"]))
+import json
+assert json.loads((ROOT/"vercel.json").read_text())["git"]["deploymentEnabled"] is False
 print(f"{passed}/{passed} trigger isolation checks passed")

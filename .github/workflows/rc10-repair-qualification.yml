@@ -4,12 +4,16 @@ on:
   push:
     branches: [main, rc10-ci-qualification]
     paths:
+      - 'status.sh'
+      - 'vercel.json'
       - '.github/workflows/**'
       - 'tests/test_rc10_repair_qualification.py'
       - 'tests/test_rc12_trigger_isolation.py'
   pull_request:
     branches: [main]
     paths:
+      - 'status.sh'
+      - 'vercel.json'
       - '.github/workflows/**'
       - 'tests/test_rc10_repair_qualification.py'
       - 'tests/test_rc12_trigger_isolation.py'

@@ -136,11 +136,11 @@ for REPO in "${REPOS[@]}"; do
         continue
     fi
 
-    LANGUAGE=$(echo "$REPO_DATA" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('language') or 'N/A')" 2>/dev/null || echo "N/A")
-    OPEN_ISSUES=$(echo "$REPO_DATA" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('open_issues_count', 0))" 2>/dev/null || echo "0")
-    PUSHED_AT=$(echo "$REPO_DATA" | python3 -c "import sys,json; d=json.load(sys.stdin); print((d.get('pushed_at') or '')[:10])" 2>/dev/null || echo "unknown")
-    DEFAULT_BRANCH=$(echo "$REPO_DATA" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('default_branch','main'))" 2>/dev/null || echo "main")
-    DESCRIPTION=$(echo "$REPO_DATA" | python3 -c "import sys,json; d=json.load(sys.stdin); print((d.get('description') or '')[:80])" 2>/dev/null || echo "")
+    LANGUAGE=$(printf '%s' "$REPO_DATA"  | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('language') or 'N/A')" 2>/dev/null || echo "N/A")
+    OPEN_ISSUES=$(printf '%s' "$REPO_DATA"  | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('open_issues_count', 0))" 2>/dev/null || echo "0")
+    PUSHED_AT=$(printf '%s' "$REPO_DATA"  | python3 -c "import sys,json; d=json.load(sys.stdin); print((d.get('pushed_at') or '')[:10])" 2>/dev/null || echo "unknown")
+    DEFAULT_BRANCH=$(printf '%s' "$REPO_DATA"  | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('default_branch','main'))" 2>/dev/null || echo "main")
+    DESCRIPTION=$(printf '%s' "$REPO_DATA"  | python3 -c "import sys,json; d=json.load(sys.stdin); print((d.get('description') or '')[:80])" 2>/dev/null || echo "")
 
     TOTAL_ISSUES=$((TOTAL_ISSUES + OPEN_ISSUES))
 
@@ -177,8 +177,12 @@ else:
 
     if [[ "$FORMAT" == "json" ]]; then
         [[ "$FIRST_JSON" == "true" ]] && FIRST_JSON=false || JSON_RESULTS+=","
-        JSON_RESULTS+=$(printf '{"repo":"%s","language":"%s","open_issues":%s,"ci_state":"%s","last_push":"%s","description":"%s"}' \
-            "$REPO" "$LANGUAGE" "$OPEN_ISSUES" "$CI_STATE" "$PUSHED_AT" "$(echo "$DESCRIPTION" | sed 's/"/\\"/g')")
+        JSON_RESULTS+=$(python3 -c '
+import json, sys
+repo, language, issues, state, pushed, description = sys.argv[1:]
+print(json.dumps(dict(repo=repo, language=language, open_issues=int(issues),
+                      ci_state=state, last_push=pushed, description=description)))
+' "$REPO" "$LANGUAGE" "$OPEN_ISSUES" "$CI_STATE" "$PUSHED_AT" "$DESCRIPTION")
     else
         LANG_TRUNC="${LANGUAGE:0:10}"
         CI_ICON=$(ci_status_icon "$CI_STATE")
@@ -191,7 +195,7 @@ done
 # ── Summary ────────────────────────────────────────────────────────────────────
 if [[ "$FORMAT" == "json" ]]; then
     JSON_RESULTS+="]"
-    echo "$JSON_RESULTS" | python3 -c "import sys,json; print(json.dumps(json.loads(sys.stdin.read()), indent=2))"
+    printf '%s\n' "$JSON_RESULTS"  | python3 -c "import sys,json; print(json.dumps(json.loads(sys.stdin.read()), indent=2))"
 else
     echo ""
     echo -e "  ${BOLD}Summary${NC}"
