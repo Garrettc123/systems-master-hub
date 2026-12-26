@@ -180,4 +180,26 @@ for name,event,mode,values,reason,expected in cases:
         combined=result.stdout+result.stderr+outputs
         assert all(v not in combined for v in (token,pat,addr,"fixture-role","fixture-secret"))
         passed(f"vault: {name}")
+
+# Run the real collector against an offline stand-in for the GitHub API.
+with tempfile.TemporaryDirectory() as tmp:
+    fake = Path(tmp) / "curl"
+    fake.write_text("""#!/bin/bash
+case "${!#}" in
+  */check-runs) echo '{"total_count":0}' ;;
+  */status) echo '{"state":"success"}' ;;
+  *) printf '%s' "$FIXTURE" ;;
+esac
+""")
+    fake.chmod(0o700)
+    description = 'C:\\workspace "test"\nsecond\tline — ✓'
+    fixture = dict(description=description, language='A"B', open_issues_count=3)
+    settings = env(HOME=tmp, FIXTURE=json.dumps(fixture))
+    settings["PATH"] = tmp + os.pathsep + settings["PATH"]
+    raw = subprocess.check_output(["bash", str(ROOT/"status.sh"), "--repo", "fixture",
+                                  "--format", "json"], cwd=tmp, env=settings, timeout=10)
+    record, = json.loads(raw)
+    assert record["description"] == description and record["language"] == fixture["language"]
+    assert record["open_issues"] == 3 and record["ci_state"] == "success"
+    passed("dashboard: real collector JSON round trip")
 print(f"{PASSED}/{PASSED} offline regression checks passed")

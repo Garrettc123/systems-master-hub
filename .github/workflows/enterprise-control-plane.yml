@@ -34,6 +34,8 @@ on:
     paths-ignore:
       - '.github/workflows/**'
       - 'tests/**'
+      - 'status.sh'
+      - 'vercel.json'
 
 permissions:
   contents: read

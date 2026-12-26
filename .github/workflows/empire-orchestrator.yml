@@ -7,6 +7,8 @@ on:
     paths-ignore:
       - '.github/workflows/**'
       - 'tests/**'
+      - 'status.sh'
+      - 'vercel.json'
   schedule:
     - cron: '0 13,17,21 * * *'
   workflow_dispatch:
