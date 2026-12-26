@@ -1,7 +1,7 @@
 # 🗂️ Systems Status — Garrettc123 Repository Inventory
 
 > **Auto-generated** by the [update-status-dashboard](.github/workflows/update-status-dashboard.yml) workflow.  
-> Last updated: <!-- LAST_UPDATED --> (run `./status.sh` locally for a live view).
+> Last updated: 2026-12-26 13:54:13 UTC (run `./status.sh` locally for a live view).
 
 ---
 
