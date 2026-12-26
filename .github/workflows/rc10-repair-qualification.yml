@@ -1,0 +1,34 @@
+name: RC10 Repair Qualification
+
+on:
+  push:
+    branches: [main, rc10-ci-qualification]
+    paths:
+      - '.github/workflows/**'
+      - 'tests/test_rc10_repair_qualification.py'
+      - 'tests/test_rc12_trigger_isolation.py'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - 'tests/test_rc10_repair_qualification.py'
+      - 'tests/test_rc12_trigger_isolation.py'
+
+permissions:
+  contents: read
+
+jobs:
+  offline-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated repair candidate
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run synthetic regression checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/test_rc10_repair_qualification.py
+          python3 tests/test_rc12_trigger_isolation.py

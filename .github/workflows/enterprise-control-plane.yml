@@ -30,6 +30,10 @@ on:
     - cron: "15 11 * * *"
   push:
     branches: [main]
+    # Workflow/test maintenance belongs to CI, not operational execution.
+    paths-ignore:
+      - '.github/workflows/**'
+      - 'tests/**'
 
 permissions:
   contents: read

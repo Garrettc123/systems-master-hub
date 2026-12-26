@@ -52,13 +52,28 @@ jobs:
         run: |
           python3 scripts/update_registry_history.py
 
-      - name: Commit registry update
+      - name: Prepare registry update for review
+        id: registry_review
+        shell: bash
         run: |
-          git config user.name "garcar-upgrade-bot"
-          git config user.email "bot@garcar.enterprise"
-          git add SYSTEM_REGISTRY.json
-          git commit -m "chore(registry): nightly upgrade cycle $(date -u +%Y-%m-%dT%H:%M:%SZ)" || echo "No changes"
-          git push
+          set -euo pipefail
+          git ls-files --error-unmatch SYSTEM_REGISTRY.json >/dev/null
+          python3 -m json.tool SYSTEM_REGISTRY.json >/dev/null
+          git diff --binary HEAD -- SYSTEM_REGISTRY.json > "$RUNNER_TEMP/registry-update.patch"
+          if [ -s "$RUNNER_TEMP/registry-update.patch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Retain registry review candidate
+        if: steps.registry_review.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: registry-update-review
+          path: ${{ runner.temp }}/registry-update.patch
+          if-no-files-found: error
+          retention-days: 1
 
   rollback-guard:
     needs: scan-and-upgrade
@@ -67,5 +82,5 @@ jobs:
     steps:
       - name: Alert on failed upgrade cycle
         run: |
-          echo "Upgrade cycle failed - no changes applied, previous state preserved."
+          echo "Upgrade cycle failed - inspect completed steps for any side effects; registry candidate was not pushed directly."
           echo "Rule - never repeat, only upgrade or hold."

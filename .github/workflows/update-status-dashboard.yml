@@ -2,69 +2,104 @@ name: 📊 Update Status Dashboard
 
 on:
   schedule:
-    # Runs daily at 07:00 UTC
     - cron: '0 7 * * *'
   workflow_dispatch:
     inputs:
       format:
-        description: 'Output format (table or json)'
+        description: 'Job summary format (table or json)'
         required: false
         default: 'table'
+        type: choice
+        options: [table, json]
 
+# Reporting only. Never use dashboard refresh to modify protected branches.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  checks: read
+  statuses: read
 
 jobs:
   update-dashboard:
     name: Refresh System Status
     runs-on: ubuntu-latest
-
+    timeout-minutes: 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
-      - name: Run status dashboard
+      - name: Collect and validate status snapshot
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          REPORT_FORMAT: ${{ inputs.format || 'table' }}
+        shell: bash
         run: |
-          chmod +x ./status.sh
-          ./status.sh --format json > /tmp/status-raw.json || true
-          ./status.sh || true
-
-      - name: Update SYSTEMS_STATUS.md timestamp
-        run: |
-          TIMESTAMP="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
-          # Update the "Last updated" placeholder in SYSTEMS_STATUS.md
-          sed -i "s|<!-- LAST_UPDATED -->|${TIMESTAMP}|g" SYSTEMS_STATUS.md
-
-          # If there's already a real timestamp, replace it too
-          sed -i "s|[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\} [0-9]\{2\}:[0-9]\{2\}:[0-9]\{2\} UTC|${TIMESTAMP}|g" SYSTEMS_STATUS.md
-
-      - name: Build status summary for BUILD-STATUS.md header
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TIMESTAMP="$(date -u '+%Y-%m-%d %H:%M UTC')"
-          # Update the last-updated line in BUILD-STATUS.md
-          if [ -f BUILD-STATUS.md ]; then
-            sed -i "s|Last Updated:.*|Last Updated: ${TIMESTAMP}|" BUILD-STATUS.md
+          set -euo pipefail
+          snapshot="$RUNNER_TEMP/status-raw.json"
+          if ! bash ./status.sh --format json > "$snapshot"; then
+            echo '### Status dashboard: collection failed' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
+          python3 - "$snapshot" <<'PY'
+          import json
+          import os
+          import re
+          import shlex
+          import sys
+          from collections import Counter
+          from pathlib import Path
 
-      # main is protected: propose a reviewable change instead of force-pushing.
-      - name: Open or update status dashboard pull request
-        uses: peter-evans/create-pull-request@v7
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          add-paths: |
-            SYSTEMS_STATUS.md
-            BUILD-STATUS.md
-          commit-message: "chore: update status dashboard"
-          branch: automation/status-dashboard
-          delete-branch: true
-          title: "chore(status): refresh system status dashboard"
-          body: |
-            Automated snapshot refresh. Review checks and merge through the
-            protected main branch; this workflow never bypasses branch rules.
+          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          try:
+              source = Path("status.sh").read_text(encoding="utf-8")
+              inventory = re.search(r"^REPOS=\(\s*\n(.*?)^\)", source, re.M | re.S)
+              if inventory is None:
+                  raise ValueError("configured repository list not found")
+              expected = shlex.split(inventory.group(1), comments=True)
+              if not expected or len(expected) != len(set(expected)):
+                  raise ValueError("repository list is empty or ambiguous")
+              rows = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+              if not isinstance(rows, list):
+                  raise ValueError("snapshot is not a list")
+              seen = set()
+              counts = Counter()
+              for row in rows:
+                  if not isinstance(row, dict):
+                      raise ValueError("invalid repository record")
+                  repo = row.get("repo")
+                  state = row.get("ci_state")
+                  if not isinstance(repo, str) or repo not in expected or repo in seen:
+                      raise ValueError("unexpected or duplicate repository record")
+                  if not isinstance(state, str) or not state:
+                      raise ValueError("missing reported CI state")
+                  seen.add(repo)
+                  counts[state if state in {"success", "failure"} else "unknown"] += 1
+          except (OSError, ValueError, TypeError):
+              with summary.open("a", encoding="utf-8") as out:
+                  out.write("### Status dashboard: invalid snapshot\n")
+              raise SystemExit("Status snapshot validation failed")
+
+          report = {
+              "configured_repositories": len(expected),
+              "repositories_returned": len(seen),
+              "repositories_not_returned": len(expected) - len(seen),
+              "reported_success": counts["success"],
+              "reported_failure": counts["failure"],
+              "reported_unknown_or_pending": counts["unknown"],
+          }
+          with summary.open("a", encoding="utf-8") as out:
+              out.write("### Status dashboard — read-only snapshot\n\n")
+              out.write("No repository files were changed. Reported CI states are not release certification. ")
+              out.write("Repositories omitted by the collector are counted as unavailable.\n\n")
+              if os.environ.get("REPORT_FORMAT") == "json":
+                  out.write("```json\n" + json.dumps(report, indent=2) + "\n```\n")
+              else:
+                  out.write("| Metric | Count |\n|---|---:|\n")
+                  for key, value in report.items():
+                      out.write(f"| {key.replace('_', ' ')} | {value} |\n")
+              if not seen:
+                  out.write("\n**No repository data was returned.**\n")
+          if not seen:
+              raise SystemExit("No repository data was returned")
+          PY
