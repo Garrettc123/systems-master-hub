@@ -186,15 +186,17 @@ with tempfile.TemporaryDirectory() as tmp:
     fake = Path(tmp) / "curl"
     fake.write_text("""#!/bin/bash
 case "${!#}" in
-  */check-runs) echo '{"total_count":0}' ;;
-  */status) echo '{"state":"success"}' ;;
+  */check-runs*) printf '%s' "$CHECKS" ;;
+  */status) printf '%s' "$COMBINED" ;;
   *) printf '%s' "$FIXTURE" ;;
 esac
 """)
     fake.chmod(0o700)
     description = 'C:\\workspace "test"\nsecond\tline — ✓'
     fixture = dict(description=description, language='A"B', open_issues_count=3)
-    settings = env(HOME=tmp, FIXTURE=json.dumps(fixture))
+    settings = env(HOME=tmp, FIXTURE=json.dumps(fixture),
+                   COMBINED=json.dumps(dict(state="success", sha="a"*40, total_count=1)),
+                   CHECKS=json.dumps(dict(total_count=0, check_runs=[])))
     settings["PATH"] = tmp + os.pathsep + settings["PATH"]
     raw = subprocess.check_output(["bash", str(ROOT/"status.sh"), "--repo", "fixture",
                                   "--format", "json"], cwd=tmp, env=settings, timeout=10)
@@ -202,4 +204,22 @@ esac
     assert record["description"] == description and record["language"] == fixture["language"]
     assert record["open_issues"] == 3 and record["ci_state"] == "success"
     passed("dashboard: real collector JSON round trip")
+    for state, count, results, extra, expected in [
+        ("success", 1, ["failure"], 0, "failure"),
+        ("failure", 1, ["success"], 0, "failure"),
+        ("success", 1, [None], 0, "pending"),
+        ("pending", 0, ["success", "skipped"], 0, "success"),
+        ("pending", 1, ["success"], 0, "pending"),
+        ("pending", 0, [], 0, "no_status"),
+        ("success", 1, ["success"], 1, "unknown"),
+        ("success", 1, ["cancelled"], 0, "failure"),
+        ("success", 1, [], 0, "unknown"),
+    ]:
+        runs = [dict(status="completed" if c else "queued", conclusion=c) for c in results]
+        settings["COMBINED"] = json.dumps(dict(state=state, total_count=count, sha="a"*40))
+        settings["CHECKS"] = json.dumps(dict(total_count=len(runs)+extra, check_runs=runs)) if results or count==0 else "null"
+        raw = subprocess.check_output(["bash", str(ROOT/"status.sh"), "--repo", "fixture",
+                                       "--format", "json"], cwd=tmp, env=settings, timeout=10)
+        assert json.loads(raw)[0]["ci_state"] == expected, raw
+        passed(f"collector: {state}/{count} with {results} and {extra} omitted -> {expected}")
 print(f"{PASSED}/{PASSED} offline regression checks passed")
